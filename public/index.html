@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChromaLZW — Rate-Distortion GIF89a &amp; LZW Studio</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">LZW</span>
+        <div>
+          <h1>ChromaLZW</h1>
+          <p class="subtitle">Rate-Distortion GIF89a &amp; Dictionary Studio</p>
+        </div>
+      </div>
+      <div class="topbar-status">
+        <span id="statusPill" class="pill pill-accent">Ready</span>
+        <span id="savingsPill" class="pill pill-green">—</span>
+      </div>
+      <div class="topbar-actions">
+        <button id="btnSweep" class="btn btn-secondary" title="Run full RD comparison sweep">Run RD Sweep</button>
+        <button id="btnExportGif" class="btn btn-primary" title="Download real GIF89a binary">Export GIF89a</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="panel controls-panel">
+        <section class="ctrl-group">
+          <div class="group-head">
+            <h2>Source Scene</h2>
+            <label class="upload-btn" title="Upload custom image">
+              Upload
+              <input id="fileUpload" type="file" accept="image/*" hidden />
+            </label>
+          </div>
+          <div id="sceneButtons" class="segmented-grid">
+            <button class="seg-btn active" data-scene="prism">Chromatic Prism</button>
+            <button class="seg-btn" data-scene="arcade">Pixel Arcade</button>
+            <button class="seg-btn" data-scene="plasma">Plasma Field</button>
+            <button class="seg-btn" data-scene="kinetic">Kinetic Type</button>
+          </div>
+          <div class="playback-row">
+            <button id="btnPlay" class="btn btn-small btn-secondary">Pause</button>
+            <input id="frameScrubber" type="range" min="0" max="11" value="0" />
+            <span id="frameLabel" class="mono-val">1/12</span>
+          </div>
+        </section>
+
+        <section class="ctrl-group">
+          <h2>Quantization Mode</h2>
+          <div id="modeButtons" class="segmented-grid">
+            <button class="seg-btn active" data-mode="rd-lzw">RD-LZW</button>
+            <button class="seg-btn" data-mode="floyd">Floyd-Steinberg</button>
+            <button class="seg-btn" data-mode="bayer">Bayer 4x4</button>
+            <button class="seg-btn" data-mode="nearest">Nearest</button>
+          </div>
+        </section>
+
+        <section class="ctrl-group">
+          <h2>Encoder Parameters</h2>
+          <div class="slider-row">
+            <div class="slider-head">
+              <label for="lambdaSlider">RD Rate Weight (λ)</label>
+              <span id="lambdaVal" class="mono-val">1.20</span>
+            </div>
+            <input id="lambdaSlider" type="range" min="0" max="4" step="0.1" value="1.2" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <label for="paletteSelect">Palette Colors</label>
+              <span id="paletteVal" class="mono-val">64</span>
+            </div>
+            <input id="paletteSlider" type="range" min="4" max="8" step="1" value="6" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <label for="ditherSlider">Dither Strength</label>
+              <span id="ditherVal" class="mono-val">0.75</span>
+            </div>
+            <input id="ditherSlider" type="range" min="0" max="1" step="0.05" value="0.75" />
+          </div>
+
+          <label class="checkbox-row">
+            <input id="reuseCheck" type="checkbox" checked />
+            <span>Inter-frame pixel reuse (transparent delta)</span>
+          </label>
+        </section>
+
+        <section class="ctrl-group">
+          <div class="group-head">
+            <h2>Active Palette</h2>
+            <span id="paletteCountMeta" class="muted-meta">63 + T</span>
+          </div>
+          <div id="paletteSwatches" class="palette-grid"></div>
+        </section>
+      </aside>
+
+      <section class="panel stage-panel">
+        <div class="stage-toolbar">
+          <div id="viewTabs" class="tab-strip">
+            <button class="tab-btn active" data-view="split">Split Compare</button>
+            <button class="tab-btn" data-view="heatmap">Bit-Cost Heatmap</button>
+            <button class="tab-btn" data-view="phrases">LZW Phrase Map</button>
+            <button class="tab-btn" data-view="gif">Live GIF89a</button>
+          </div>
+          <div class="legend-box" id="stageLegend">
+            <span>Orig</span>
+            <span class="divider-dot">|</span>
+            <span>Encoded</span>
+          </div>
+        </div>
+
+        <div class="canvas-wrap" id="canvasWrap">
+          <canvas id="stageCanvas" width="320" height="220"></canvas>
+          <img id="liveGifImg" class="live-gif hidden" alt="Decoded GIF89a output" />
+          <div id="splitHandle" class="split-handle" style="left: 50%">
+            <div class="split-knob">↔</div>
+          </div>
+        </div>
+        <div id="hoverReadout" class="hover-readout">
+          Hover canvas to inspect pixel bit-cost &amp; LZW dictionary phrase
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">GIF89a Size</span>
+            <strong id="kpiBytes" class="kpi-value">—</strong>
+            <span id="kpiBpp" class="kpi-sub">— bpp</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Quality (PSNR)</span>
+            <strong id="kpiPsnr" class="kpi-value">—</strong>
+            <span id="kpiMse" class="kpi-sub">MSE —</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Avg LZW Phrase</span>
+            <strong id="kpiPhrase" class="kpi-value">—</strong>
+            <span id="kpiTotalPhrases" class="kpi-sub">— phrases</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Dict Clears / Reuse</span>
+            <strong id="kpiClears" class="kpi-value">—</strong>
+            <span id="kpiReuse" class="kpi-sub">—% reused</span>
+          </div>
+        </div>
+      </section>
+
+      <aside class="panel analytics-panel">
+        <section class="ctrl-group">
+          <div class="group-head">
+            <h2>Rate–Distortion Curve</h2>
+            <span class="muted-meta">Size (KB) vs PSNR (dB)</span>
+          </div>
+          <canvas id="rdChart" width="340" height="185"></canvas>
+          <div id="rdLegend" class="rd-legend"></div>
+        </section>
+
+        <section class="ctrl-group">
+          <div class="group-head">
+            <h2>Top LZW Dictionary Phrases</h2>
+            <span id="dictMeta" class="muted-meta">Frame 1</span>
+          </div>
+          <div id="phraseList" class="phrase-list"></div>
+        </section>
+
+        <section class="ctrl-group experiments-group">
+          <div class="group-head">
+            <h2>Saved Benchmarks</h2>
+            <span id="expCount" class="muted-meta">0 saved</span>
+          </div>
+          <form id="saveForm" class="save-row">
+            <input id="expNameInput" type="text" maxlength="64" placeholder="Benchmark name..." />
+            <button type="submit" class="btn btn-small btn-primary">Save</button>
+          </form>
+          <div id="experimentsList" class="experiments-list"></div>
+        </section>
+      </aside>
+    </main>
+  </div>
+  <script src="/gif-lzw.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

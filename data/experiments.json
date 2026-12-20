@@ -1,0 +1,26 @@
+[
+  {
+    "id": "373e17fa",
+    "name": "Chromatic Prism RD-1.2",
+    "scene": "prism",
+    "mode": "rd-lzw",
+    "paletteSize": 64,
+    "lambda": 1.2,
+    "ditherStrength": 0.75,
+    "frameReuse": true,
+    "metrics": {
+      "bytes": 34372,
+      "kb": 33.57,
+      "psnr": 25.13,
+      "mse": 199.5,
+      "avgPhraseLen": 11.53,
+      "totalPhrases": 24981,
+      "dictClears": 0,
+      "maxDictSize": 3333,
+      "reusedPct": 0,
+      "bpp": 0.95,
+      "encodeMs": 329
+    },
+    "createdAt": "2026-12-20 12:27:25 UTC"
+  }
+]
